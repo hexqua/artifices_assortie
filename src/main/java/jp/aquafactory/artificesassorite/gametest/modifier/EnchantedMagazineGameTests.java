@@ -16,6 +16,8 @@ import io.redspace.irons_artifice.menu.GunContainer;
 import io.redspace.irons_artifice.menu.GunModifierMenu;
 import io.redspace.irons_artifice.registry.IronsArtificeItems;
 import jp.aquafactory.artificesassorite.ArtificesAssortie;
+import jp.aquafactory.artificesassorite.api.ReserveAmmoApi;
+import jp.aquafactory.artificesassorite.api.ReserveAmmoApi.ConsumptionOrder;
 import jp.aquafactory.artificesassorite.client.EnchantedMagazineClientTooltips;
 import jp.aquafactory.artificesassorite.config.ModifierValues;
 import jp.aquafactory.artificesassorite.config.ServerConfig;
@@ -42,6 +44,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import static jp.aquafactory.artificesassorite.api.ReserveAmmoApi.ConsumptionOrder.BACK_TO_FRONT;
+import static jp.aquafactory.artificesassorite.api.ReserveAmmoApi.ConsumptionOrder.FRONT_TO_BACK;
 import static jp.aquafactory.artificesassorite.registry.ItemRegistry.ENCHANTED_MAGAZINE_MODIFIER;
 
 @GameTestHolder(ArtificesAssortie.MODID)
@@ -168,6 +172,66 @@ public final class EnchantedMagazineGameTests {
                                 && GunplayManager.countBullets(f.player) == 2,
                         "Zero percent must refill the normal chamber only");
             }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "gametest/basic_floor", batch = "artificesassortie.modifier")
+    public static void reserveApiConsumesInRequestedOrderAndUpdatesOpenMenu(GameTestHelper h) throws Exception {
+        assertReserveConsumptionOrder(h, FRONT_TO_BACK, 0, 1);
+        assertReserveConsumptionOrder(h, BACK_TO_FRONT, 1, 0);
+        h.succeed();
+    }
+
+    private static void assertReserveConsumptionOrder(
+            GameTestHelper h, ConsumptionOrder order, int drainedSlot, int partialSlot) throws Exception {
+        try (var f = new ModifierTestFixture(h);
+             var config = ServerConfig.overrideForGameTest(settings(0.15, false))) {
+            var gun = equip(f, "clockwork_rifle", 2, 9);
+            f.player.getInventory().setItem(5, bullets(6));
+            reload(f, gun);
+            var menu = new GunModifierMenu(2, f.player.getInventory());
+            f.player.containerMenu = menu;
+            try {
+                h.assertTrue(ReserveAmmoApi.count(f.player, gun) == 4, "The API must count both charged modules");
+                h.assertTrue(ReserveAmmoApi.consume(f.player, gun, 3, order) == 3,
+                        "Direct consumption must report all three spent rounds: " + order);
+                h.assertTrue(stored(gun, drainedSlot) == 0 && stored(gun, partialSlot) == 1
+                                && ReserveAmmoApi.count(f.player, gun) == 1,
+                        "Direct consumption must drain the first module in the requested order: " + order);
+                h.assertTrue(EnchantedMagazine.stored(menu.getModifierSlots().get(partialSlot).getItem()) == 1
+                                && !menu.getModifierSlots().get(drainedSlot).getItem().has(EnchantedMagazine.RESERVE_AMMO),
+                        "The open modifier menu must see the partial and emptied modules: " + order);
+                h.assertTrue(GunItem.getMagazine(gun).count() == 10 && GunplayManager.countBullets(f.player) == 1,
+                        "Direct consumption must preserve the normal magazine and carried ammunition");
+            } finally {
+                f.player.containerMenu = f.player.inventoryMenu;
+            }
+        }
+    }
+
+    @GameTest(template = "gametest/basic_floor", batch = "artificesassortie.modifier")
+    public static void reserveApiConsumesOnlyAvailableEffectiveRounds(GameTestHelper h) throws Exception {
+        try (var f = new ModifierTestFixture(h);
+             var config = ServerConfig.overrideForGameTest(settings(0, true))) {
+            var gun = equip(f, "musket", 2, 0);
+            var slots = new GunContainer(gun);
+            slots.getItem(0).set(EnchantedMagazine.RESERVE_AMMO, 2);
+            slots.getItem(1).set(EnchantedMagazine.RESERVE_AMMO, 3);
+            slots.setChanged();
+            var nonGun = bullets(1);
+
+            h.assertTrue(ReserveAmmoApi.count(f.player, nonGun) == 0
+                            && ReserveAmmoApi.consume(f.player, nonGun, 1, BACK_TO_FRONT) == 0,
+                    "Non-gun items must have no usable reserve rounds");
+            h.assertTrue(ReserveAmmoApi.consume(f.player, gun, 0, FRONT_TO_BACK) == 0
+                            && ReserveAmmoApi.consume(f.player, gun, Long.MIN_VALUE, BACK_TO_FRONT) == 0
+                            && ReserveAmmoApi.count(f.player, gun) == 2,
+                    "Nonpositive requests must preserve paid rounds and counting must exclude inactive modules");
+            h.assertTrue(ReserveAmmoApi.consume(f.player, gun, Long.MAX_VALUE, BACK_TO_FRONT) == 2
+                            && ReserveAmmoApi.consume(f.player, gun, 1, FRONT_TO_BACK) == 0
+                            && ReserveAmmoApi.count(f.player, gun) == 0 && stored(gun, 1) == 3,
+                    "Oversized requests must spend only effective rounds and preserve paid inactive rounds");
         }
         h.succeed();
     }

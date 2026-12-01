@@ -5,12 +5,14 @@ import io.redspace.irons_artifice.item.GunItem;
 import io.redspace.irons_artifice.menu.GunContainer;
 import io.redspace.irons_artifice.menu.GunModifierMenu;
 import jp.aquafactory.artificesassorite.ArtificesAssortie;
+import jp.aquafactory.artificesassorite.api.ReserveAmmoApi.ConsumptionOrder;
 import jp.aquafactory.artificesassorite.config.ModifierValues;
 import jp.aquafactory.artificesassorite.config.ServerConfig;
 import jp.aquafactory.artificesassorite.registry.ItemRegistry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -19,6 +21,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public final class EnchantedMagazine {
     public static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(
@@ -72,6 +75,38 @@ public final class EnchantedMagazine {
         }
         boolean installed = slots.getItems().stream().anyMatch(stack -> stack.is(ItemRegistry.ENCHANTED_MAGAZINE_MODIFIER));
         return new ReserveDisplay(installed, rounds);
+    }
+
+    public static long consumeReserve(ServerPlayer player, ItemStack gun, long rounds, ConsumptionOrder order) {
+        Objects.requireNonNull(order, "order");
+        if (rounds <= 0 || !(gun.getItem() instanceof GunItem gunItem)) {
+            return 0;
+        }
+
+        var slots = new GunContainer(gun);
+        var effective = effectiveSlots(slots, gunItem.magazineCapacity(), settings(player));
+        var consumptionSlots = switch (order) {
+            case FRONT_TO_BACK -> effective;
+            case BACK_TO_FRONT -> effective.reversed();
+        };
+        long remaining = rounds;
+        for (int slot : consumptionSlots) {
+            ItemStack modifier = slots.getItem(slot);
+            int stored = stored(modifier);
+            int consumed = (int) Math.min(remaining, stored);
+            if (consumed > 0) {
+                setStored(modifier, stored - consumed);
+                remaining -= consumed;
+            }
+            if (remaining == 0) {
+                break;
+            }
+        }
+        long consumed = rounds - remaining;
+        if (consumed > 0) {
+            save(player, slots);
+        }
+        return consumed;
     }
 
     static void save(LivingEntity shooter, GunContainer slots) {
