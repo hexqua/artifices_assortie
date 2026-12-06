@@ -21,6 +21,7 @@
 - 既定 workflow 権限は read。Actions による PR 作成・承認は許可しない。
 - `.github/workflows/pr-ci.yml` は `main` 向けの `pull_request` で `build` と `gametest` を独立実行する。`pull_request_target` は使用しない。
 - Java 21、secrets 不使用、`contents: read`、checkout 認証情報の非永続化、Gradle wrapper 検証を維持する。
+- Maven Central の HTTP 429 対策として、`build` と `gametest` は `gradle/ci-gson-mirror.init.gradle` を指定し、`gson` と `gson-parent` を Maven Central の Google Cloud ミラー（EU）から取得する。
 - `gametest` は通常構成の `runGameTestServer` のみ実行する。Irons / Create はローカル検証用、Graphic は client 専用とする。
 - `gametest.runtime` のロード・混入確認と、機能・連携の挙動テストは保証範囲を区別する。
 
