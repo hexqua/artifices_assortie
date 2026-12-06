@@ -1,6 +1,9 @@
 {
   "itemGroup.artificesassortie": "Artifices Assortie",
 
+  "item.artificesassortie.marshal_armor_coat": "保安官のジャケット",
+  "item.artificesassortie.marshal_armor_leggings": "保安官のズボン",
+  "item.artificesassortie.marshal_armor_boots": "保安官のブーツ",
   "item.artificesassortie.gearwork_repeater": "歯車仕掛けの連発銃",
   "item.artificesassortie.echowork_long_gun": "残響仕掛けの長銃",
   "item.artificesassortie.precision_fire_modifier": "精密射撃モディファイア",
@@ -150,6 +153,10 @@
   "item.artificesassortie.modifier_augmentation_kit.detail.item": "- %s",
   "item.artificesassortie.modifier_augmentation_kit.detail.overflow": "他%s種",
   "item.artificesassortie.modifier_augmentation_kit.detail.overflow_jei": "他%s種(レシピはJEIで確認可能)",
+
+  "item.artificesassortie.marshal_armor_coat.desc": "銃を持ち替えてから%s秒以内の射撃は集弾率/拡散のペナルティが無効化される",
+  "item.artificesassortie.marshal_armor_leggings.desc": "スニーク中且つ地上にいる時、移動による集弾率/拡散のペナルティが無効化される",
+  "item.artificesassortie.marshal_armor_boots.desc": "スニーク中のプレイヤー後退反動を大幅に軽減する",
 
   "entity.artificesassortie.juggling_reload_coin": "ジャグリングリロードコイン",
 

@@ -24,6 +24,9 @@ public final class ModItemModelProvider extends ItemModelProvider {
                 .parent(new ModelFile.UncheckedModelFile("irons_artifice:item/gun_display"));
         getBuilder(ItemRegistry.ECHOWORK_LONG_GUN.getId().getPath())
                 .parent(new ModelFile.UncheckedModelFile("irons_artifice:item/gun_display"));
+        basicItem(ItemRegistry.MARSHAL_ARMOR_COAT.get());
+        basicItem(ItemRegistry.MARSHAL_ARMOR_LEGGINGS.get());
+        basicItem(ItemRegistry.MARSHAL_ARMOR_BOOTS.get());
         basicItem(ItemRegistry.MODIFIER_AUGMENTATION_KIT.get());
         basicItem(ItemRegistry.PRECISION_FIRE_MODIFIER.get());
         basicItem(ItemRegistry.GRIP_HOLD_STABILIZATION_MODIFIER.get());
