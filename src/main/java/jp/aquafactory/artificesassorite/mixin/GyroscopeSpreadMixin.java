@@ -3,12 +3,14 @@ package jp.aquafactory.artificesassorite.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import io.redspace.irons_artifice.data.ComponentType;
 import io.redspace.irons_artifice.data.ShotComponents;
 import io.redspace.irons_artifice.data.Value;
 import io.redspace.irons_artifice.gun.ShotProfile;
 import io.redspace.irons_artifice.item.GunItem;
 import io.redspace.irons_artifice.item.GunplayManager;
+import jp.aquafactory.artificesassorite.item.armor.MarshalGunEffects;
 import jp.aquafactory.artificesassorite.item.modifier.gyroscope.GyroscopeCalibrationEvents;
 import jp.aquafactory.artificesassorite.item.modifier.gyroscope.GyroscopeCalibrationModifier;
 import net.minecraft.world.entity.Entity;
@@ -21,10 +23,11 @@ public abstract class GyroscopeSpreadMixin {
     @WrapOperation(method = "getSpreadForEntity", at = @At(value = "INVOKE",
             target = "Lio/redspace/irons_artifice/gun/ShotProfile;value(Lio/redspace/irons_artifice/data/ComponentType;)D"))
     private static double artificesassortie$capAirborneMultiplier(ShotProfile profile, ComponentType<Value> type,
-                                                                  Operation<Double> original) {
+                                                                  Operation<Double> original, @Local(argsOnly = true) Entity shooter) {
         double value = original.call(profile, type);
         // 風圧薬莢などが空中倍率を1未満にした場合は、その改善を残す。
-        return type == ShotComponents.IN_AIR_PENALTY && profile.peek(GyroscopeCalibrationModifier.COUNT) > 0
+        return type == ShotComponents.IN_AIR_PENALTY && (profile.peek(GyroscopeCalibrationModifier.COUNT) > 0
+                || MarshalGunEffects.suppressDrawPenalties(shooter, profile))
                 ? Math.min(1.0, value) : value;
     }
 
@@ -37,13 +40,15 @@ public abstract class GyroscopeSpreadMixin {
                 && !GunItem.isScoping(living)) {
             return false;
         }
-        return charging;
+        return charging && !MarshalGunEffects.suppressDrawPenalties(shooter, profile);
     }
 
     @ModifyExpressionValue(method = "getSpreadForEntity", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/util/Mth;clamp(FFF)F"))
-    private static float artificesassortie$cancelSpeedPenalty(float penalty, ShotProfile profile) {
-        return profile.peek(GyroscopeCalibrationModifier.COUNT) > 0 ? 0 : penalty;
+    private static float artificesassortie$cancelSpeedPenalty(float penalty, ShotProfile profile, Entity shooter) {
+        return profile.peek(GyroscopeCalibrationModifier.COUNT) > 0
+                || MarshalGunEffects.suppressDrawPenalties(shooter, profile)
+                || MarshalGunEffects.suppressMovementPenalty(shooter) ? 0 : penalty;
     }
 
     // 停止後の減衰も適用できるよう、上流の速度分岐の外で散布を補正する。

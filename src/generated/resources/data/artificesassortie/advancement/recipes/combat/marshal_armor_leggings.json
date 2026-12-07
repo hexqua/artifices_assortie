@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_grip_hold_stabilization_modifier": {
+      "conditions": {
+        "items": [
+          {
+            "items": "artificesassortie:grip_hold_stabilization_modifier"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "artificesassortie:marshal_armor_leggings"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_grip_hold_stabilization_modifier"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "artificesassortie:marshal_armor_leggings"
+    ]
+  }
+}

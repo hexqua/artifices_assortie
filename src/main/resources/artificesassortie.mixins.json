@@ -18,6 +18,7 @@
     "OilBlastMixin",
     "OilCowboyHatMixin",
     "GyroscopeSpreadMixin",
+    "MarshalArmorGunplayMixin",
     "ShockAbsorberGunplayMixin",
     "ShockAbsorberRecoilMixin",
     "EnchantedMagazineReloadMixin",

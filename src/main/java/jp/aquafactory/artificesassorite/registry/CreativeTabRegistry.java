@@ -23,6 +23,7 @@ public final class CreativeTabRegistry {
 
     private static void displayItems(CreativeModeTab.ItemDisplayParameters parameters, CreativeModeTab.Output output) {
         addGuns(output);
+        addArmor(output);
         addModifiers(output);
         addSpecialItem(output);
         addCreateRecipes(output);
@@ -31,6 +32,12 @@ public final class CreativeTabRegistry {
     private static void addGuns(CreativeModeTab.Output output) {
         output.accept(ItemRegistry.GEARWORK_REPEATER.get());
         output.accept(ItemRegistry.ECHOWORK_LONG_GUN.get());
+    }
+
+    private static void addArmor(CreativeModeTab.Output output) {
+        output.accept(ItemRegistry.MARSHAL_ARMOR_COAT.get());
+        output.accept(ItemRegistry.MARSHAL_ARMOR_LEGGINGS.get());
+        output.accept(ItemRegistry.MARSHAL_ARMOR_BOOTS.get());
     }
 
     private static void addModifiers(CreativeModeTab.Output output) {

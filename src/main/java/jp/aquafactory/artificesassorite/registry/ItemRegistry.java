@@ -2,6 +2,7 @@ package jp.aquafactory.artificesassorite.registry;
 
 import io.redspace.irons_artifice.item.GunItem;
 import io.redspace.irons_artifice.modifier.ModifierItem;
+import jp.aquafactory.artificesassorite.item.armor.MarshalArmorItem;
 import jp.aquafactory.artificesassorite.item.gun.GunProfiles;
 import jp.aquafactory.artificesassorite.item.modifier.enchantedmagazine.EnchantedMagazineItem;
 import jp.aquafactory.artificesassorite.item.modifier.excavation.ExcavationModifier;
@@ -18,6 +19,7 @@ import jp.aquafactory.artificesassorite.item.modifier.precisionfire.PrecisionFir
 import jp.aquafactory.artificesassorite.item.modifier.potionoil.OilModifier;
 import jp.aquafactory.artificesassorite.item.modifier.potionimbuement.PotionImbuementItem;
 import net.neoforged.neoforge.registries.DeferredItem;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -27,6 +29,12 @@ public final class ItemRegistry {
             properties -> new GunItem(properties, GunProfiles.GEARWORK_REPEATER));
     public static final DeferredItem<GunItem> ECHOWORK_LONG_GUN = ITEMS.registerItem("echowork_long_gun",
             properties -> new GunItem(properties, GunProfiles.ECHOWORK_LONG_GUN));
+    public static final DeferredItem<MarshalArmorItem> MARSHAL_ARMOR_COAT = ITEMS.registerItem("marshal_armor_coat",
+            properties -> new MarshalArmorItem(ArmorItem.Type.CHESTPLATE, properties));
+    public static final DeferredItem<MarshalArmorItem> MARSHAL_ARMOR_LEGGINGS = ITEMS.registerItem("marshal_armor_leggings",
+            properties -> new MarshalArmorItem(ArmorItem.Type.LEGGINGS, properties));
+    public static final DeferredItem<MarshalArmorItem> MARSHAL_ARMOR_BOOTS = ITEMS.registerItem("marshal_armor_boots",
+            properties -> new MarshalArmorItem(ArmorItem.Type.BOOTS, properties));
     public static final DeferredItem<Item> MODIFIER_AUGMENTATION_KIT = ITEMS.registerSimpleItem("modifier_augmentation_kit");
     public static final DeferredItem<SpellImbuementItem> SPELL_IMBUEMENT_MODIFIER = ITEMS.registerItem("spell_imbuement_modifier",
             properties -> new SpellImbuementItem(properties.stacksTo(1)));

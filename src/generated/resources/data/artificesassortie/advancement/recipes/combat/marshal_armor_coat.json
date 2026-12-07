@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_gyroscope_calibration_modifier": {
+      "conditions": {
+        "items": [
+          {
+            "items": "artificesassortie:gyroscope_calibration_modifier"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "artificesassortie:marshal_armor_coat"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_gyroscope_calibration_modifier"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "artificesassortie:marshal_armor_coat"
+    ]
+  }
+}

@@ -1,6 +1,9 @@
 {
   "itemGroup.artificesassortie": "Artifices Assortie",
 
+  "item.artificesassortie.marshal_armor_coat": "Marshal's Coat",
+  "item.artificesassortie.marshal_armor_leggings": "Marshal's Leggings",
+  "item.artificesassortie.marshal_armor_boots": "Marshal's Boots",
   "item.artificesassortie.gearwork_repeater": "Gearwork Repeater",
   "item.artificesassortie.echowork_long_gun": "Echo-work Long Gun",
   "item.artificesassortie.precision_fire_modifier": "Precision Fire Modifier",
@@ -150,6 +153,10 @@
   "item.artificesassortie.modifier_augmentation_kit.detail.item": "- %s",
   "item.artificesassortie.modifier_augmentation_kit.detail.overflow": "%s more",
   "item.artificesassortie.modifier_augmentation_kit.detail.overflow_jei": "%s more (see JEI for recipes)",
+
+  "item.artificesassortie.marshal_armor_coat.desc": "Ignores Bullet Spread penalties for %ss after drawing a gun",
+  "item.artificesassortie.marshal_armor_leggings.desc": "Ignores the movement penalty to Bullet Spread while sneaking on the ground",
+  "item.artificesassortie.marshal_armor_boots.desc": "Greatly reduces Character Blowback while sneaking",
 
   "entity.artificesassortie.juggling_reload_coin": "Juggling Reload Coin",
 

@@ -3,9 +3,11 @@ package jp.aquafactory.artificesassorite.datagen;
 import io.redspace.irons_artifice.registry.IronsArtificeItems;
 import jp.aquafactory.artificesassorite.ArtificesAssortie;
 import jp.aquafactory.artificesassorite.item.augmentation.GunAugmentation;
+import jp.aquafactory.artificesassorite.registry.ItemRegistry;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.ItemTagsProvider;
+import net.minecraft.tags.ItemTags;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import org.jetbrains.annotations.NotNull;
@@ -24,7 +26,17 @@ public final class ModItemTagsProvider extends ItemTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.@NotNull Provider registries) {
+        tag(ItemTags.CHEST_ARMOR).add(ItemRegistry.MARSHAL_ARMOR_COAT.get());
+        tag(ItemTags.LEG_ARMOR).add(ItemRegistry.MARSHAL_ARMOR_LEGGINGS.get());
+        tag(ItemTags.FOOT_ARMOR).add(ItemRegistry.MARSHAL_ARMOR_BOOTS.get());
         tag(GunAugmentation.AUGMENTABLE_GUNS).add(IronsArtificeItems.FLINTLOCK_PISTOL.get(), IronsArtificeItems.MUSKET.get(),
                 IronsArtificeItems.BLUNDERBUSS.get(), IronsArtificeItems.BLACKPOWDER_REVOLVER.get(), IronsArtificeItems.SIX_SHOOTER.get());
+
+        // 鍛冶型未対応.
+        tag(ItemTags.TRIMMABLE_ARMOR).remove(
+                ItemRegistry.MARSHAL_ARMOR_COAT.get(),
+                ItemRegistry.MARSHAL_ARMOR_LEGGINGS.get(),
+                ItemRegistry.MARSHAL_ARMOR_BOOTS.get()
+        );
     }
 }
