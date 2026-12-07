@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": {
+      "item": "minecraft:leather_boots"
+    },
+    "C": {
+      "item": "irons_artifice:clockwork_components"
+    },
+    "L": {
+      "item": "minecraft:leather"
+    },
+    "S": {
+      "item": "irons_artifice:buffer_spring_modifier"
+    }
+  },
+  "pattern": [
+    "LAL",
+    "SCS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "artificesassortie:marshal_armor_boots"
+  }
+}

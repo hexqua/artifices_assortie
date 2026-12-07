@@ -299,6 +299,35 @@ public final class VanillaRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_mechanical_components", has(IronsArtificeItems.CLOCKWORK_COMPONENTS.get()))
                 .save(output);
 
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, MARSHAL_ARMOR_COAT.get())
+                .pattern("L L")
+                .pattern("LAL")
+                .pattern("LGL")
+                .define('A', Items.LEATHER_CHESTPLATE)
+                .define('G', GYROSCOPE_CALIBRATION_MODIFIER.get())
+                .define('L', Items.LEATHER)
+                .unlockedBy("has_gyroscope_calibration_modifier", has(GYROSCOPE_CALIBRATION_MODIFIER.get()))
+                .save(output);
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, MARSHAL_ARMOR_LEGGINGS.get())
+                .pattern("LGL")
+                .pattern("LAL")
+                .pattern("L L")
+                .define('A', Items.LEATHER_LEGGINGS)
+                .define('G', GRIP_HOLD_STABILIZATION_MODIFIER.get())
+                .define('L', Items.LEATHER)
+                .unlockedBy("has_grip_hold_stabilization_modifier", has(GRIP_HOLD_STABILIZATION_MODIFIER.get()))
+                .save(output);
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, MARSHAL_ARMOR_BOOTS.get())
+                .pattern("LAL")
+                .pattern("SCS")
+                .define('C', IronsArtificeItems.CLOCKWORK_COMPONENTS.get())
+                .define('A', Items.LEATHER_BOOTS)
+                .define('S', IronsArtificeItems.BUFFER_SPRING)
+                .define('L', Items.LEATHER)
+                .unlockedBy("has_mechanical_components", has(IronsArtificeItems.CLOCKWORK_COMPONENTS.get()))
+                .save(output);
 
         // RecipeProvider の名前は固定のため、一つの Provider から形式別の生成処理へ委譲する。
         CreateRecipes.buildRecipes(output);

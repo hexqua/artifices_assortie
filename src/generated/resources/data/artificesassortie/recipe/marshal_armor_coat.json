@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": {
+      "item": "minecraft:leather_chestplate"
+    },
+    "G": {
+      "item": "artificesassortie:gyroscope_calibration_modifier"
+    },
+    "L": {
+      "item": "minecraft:leather"
+    }
+  },
+  "pattern": [
+    "L L",
+    "LAL",
+    "LGL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "artificesassortie:marshal_armor_coat"
+  }
+}
