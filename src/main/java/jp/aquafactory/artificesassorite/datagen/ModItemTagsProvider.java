@@ -31,5 +31,12 @@ public final class ModItemTagsProvider extends ItemTagsProvider {
         tag(ItemTags.FOOT_ARMOR).add(ItemRegistry.MARSHAL_ARMOR_BOOTS.get());
         tag(GunAugmentation.AUGMENTABLE_GUNS).add(IronsArtificeItems.FLINTLOCK_PISTOL.get(), IronsArtificeItems.MUSKET.get(),
                 IronsArtificeItems.BLUNDERBUSS.get(), IronsArtificeItems.BLACKPOWDER_REVOLVER.get(), IronsArtificeItems.SIX_SHOOTER.get());
+
+        // 鍛冶型未対応.
+        tag(ItemTags.TRIMMABLE_ARMOR).remove(
+                ItemRegistry.MARSHAL_ARMOR_COAT.get(),
+                ItemRegistry.MARSHAL_ARMOR_LEGGINGS.get(),
+                ItemRegistry.MARSHAL_ARMOR_BOOTS.get()
+        );
     }
 }

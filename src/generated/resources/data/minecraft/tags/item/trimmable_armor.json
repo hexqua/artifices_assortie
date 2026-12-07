@@ -1,0 +1,8 @@
+{
+  "remove": [
+    "artificesassortie:marshal_armor_coat",
+    "artificesassortie:marshal_armor_leggings",
+    "artificesassortie:marshal_armor_boots"
+  ],
+  "values": []
+}
