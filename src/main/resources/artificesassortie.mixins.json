@@ -22,6 +22,7 @@
     "ShockAbsorberGunplayMixin",
     "ShockAbsorberRecoilMixin",
     "EnchantedMagazineReloadMixin",
+    "EnchantedMagazineSpellbulletMixin",
     "GunplayManagerAmmoInvoker",
     "ReloadCoinCowboyHatMixin",
     "ReloadCoinHeldItemMixin"

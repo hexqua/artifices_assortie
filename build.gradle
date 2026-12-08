@@ -249,6 +249,7 @@ dependencies {
     compileOnly "maven.modrinth:malum:${malum_modrinth_version_id}"
     compileOnly "maven.modrinth:lodestonelib:${lodestone_modrinth_version_id}"
     compileOnly "maven.modrinth:jei:${jei_modrinth_version_id}"
+    compileOnly "curse.maven:irons-arms-n-artifice-spellbullet-1782099:${spellbullet_curseforge_file_id}"
 
     target_dummyRuntimeOnly "maven.modrinth:moonlight:${moonlight_modrinth_version_id}"
     target_dummyRuntimeOnly "maven.modrinth:Adega8YN:${target_dummy_modrinth_version_id}"
@@ -300,6 +301,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             irons_spells_version   : irons_spells_version,
             malum_version          : malum_version,
             jei_version            : jei_version,
+            spellbullet_version    : spellbullet_version,
     ]
     inputs.properties replaceProperties
     expand replaceProperties

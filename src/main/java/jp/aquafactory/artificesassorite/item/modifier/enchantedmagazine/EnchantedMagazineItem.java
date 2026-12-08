@@ -44,6 +44,9 @@ public final class EnchantedMagazineItem extends ModifierItem {
             if (settings.limitEffectiveCountByCapacity()) {
                 builder.accept(Component.translatable(KEY + "desc_4").withStyle(ChatFormatting.YELLOW));
             }
+            if (EnchantedMagazineSpellbulletCompat.isLoaded()) {
+                builder.accept(Component.translatable(KEY + "spellbullet_desc").withStyle(ChatFormatting.YELLOW));
+            }
         }
     }
 }
