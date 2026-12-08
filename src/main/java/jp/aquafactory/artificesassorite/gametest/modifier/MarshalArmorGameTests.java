@@ -1,7 +1,8 @@
 package jp.aquafactory.artificesassorite.gametest.modifier;
 
-import io.redspace.irons_artifice.data.ReloadResult;
+import io.redspace.irons_artifice.data.ShotComponents;
 import io.redspace.irons_artifice.entity.Bullet;
+import io.redspace.irons_artifice.gun.ShotProfile;
 import io.redspace.irons_artifice.item.FireDelayState;
 import io.redspace.irons_artifice.item.GunItem;
 import io.redspace.irons_artifice.item.GunplayManager;
@@ -9,17 +10,20 @@ import io.redspace.irons_artifice.item.MagazineContents;
 import io.redspace.irons_artifice.registry.IronsArtificeItems;
 import jp.aquafactory.artificesassorite.ArtificesAssortie;
 import jp.aquafactory.artificesassorite.registry.ItemRegistry;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
 
 @GameTestHolder(ArtificesAssortie.MODID)
 @PrefixGameTestTemplate(false)
@@ -29,49 +33,80 @@ public final class MarshalArmorGameTests {
     private MarshalArmorGameTests() {}
 
     @GameTest(template = "gametest/basic_floor", batch = "artificesassortie.modifier")
-    public static void coatDrawWindowExpiresDespiteFiringAndReloading(GameTestHelper helper) {
+    public static void coatUsesMountGroundState(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
-        var rifle = new ItemStack(IronsArtificeItems.CLOCKWORK_RIFLE.get());
-        MagazineContents.set(rifle, new MagazineContents(5));
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(IronsArtificeItems.CLOCKWORK_RIFLE.get()));
+        var profile = heldGunProfile(player);
+        player.setPose(Pose.CROUCHING);
+        float crouchingSpread = spread(player, profile, true, 0);
+        double airMultiplier = profile.value(ShotComponents.IN_AIR_PENALTY);
+        helper.assertTrue(crouchingSpread > 0 && airMultiplier > 1,
+                "The rifle must have nonzero crouching spread and an airborne penalty");
+        player.setPose(Pose.STANDING);
         player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ItemRegistry.MARSHAL_ARMOR_COAT.get()));
-        player.setItemSlot(EquipmentSlot.MAINHAND, rifle);
 
-        float stationary = spread(player, true, 0);
-        assertClose(helper, spread(player, false, 1), stationary, "Drawing must suppress airborne and movement penalties");
-        fire(helper, player);
-        helper.runAfterDelay(1, () -> fire(helper, player));
-        helper.runAfterDelay(19, () -> {
-            player.getInventory().setItem(8, new ItemStack(IronsArtificeItems.BULLET.get(), 64));
-            helper.assertTrue(GunplayManager.attemptFinishReload(player, rifle, 0) == ReloadResult.FINISHED_RELOAD,
-                    "The rifle must reload before the draw window expires");
-            assertClose(helper, spread(player, false, 1), stationary, "The draw effect must still apply at tick 19");
-        });
-        helper.runAfterDelay(20, () -> {
-            helper.assertTrue(spread(player, false, 1) > stationary, "The draw effect must expire at tick 20");
-            player.getInventory().setItem(1, rifle.copy());
-            player.getInventory().selected = 1;
-            assertClose(helper, spread(player, false, 1), stationary, "Switching to another rifle must renew the draw effect");
-            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
-            helper.assertTrue(spread(player, false, 1) > stationary, "Removing the coat must restore the penalties immediately");
-            helper.succeed();
-        });
+        for (var type : List.of(EntityType.HORSE, EntityType.DONKEY, EntityType.LLAMA)) {
+            var mount = helper.spawn(type, new BlockPos(2, 2, 2));
+            try {
+                helper.assertTrue(player.startRiding(mount, true), "Expected to mount " + type);
+                mount.setOnGround(true);
+                assertClose(helper, spread(player, profile, false, 1), crouchingSpread,
+                        "Grounded mount must give crouching spread despite rider movement and ground state: " + type);
+
+                mount.setOnGround(false);
+                assertClose(helper, spread(player, profile, true, 1), crouchingSpread * airMultiplier,
+                        "Airborne mount must retain the airborne penalty despite the rider ground state: " + type);
+            } finally {
+                player.stopRiding();
+                mount.discard();
+            }
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "gametest/basic_floor", batch = "artificesassortie.modifier")
-    public static void coatRecognizesRedrawAfterEmptyHand(GameTestHelper helper) {
+    public static void coatRequiresEligibleMount(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         var rifle = new ItemStack(IronsArtificeItems.CLOCKWORK_RIFLE.get());
-        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ItemRegistry.MARSHAL_ARMOR_COAT.get()));
-        player.setItemSlot(EquipmentSlot.MAINHAND, rifle);
-        float stationary = spread(player, true, 0);
-        helper.runAfterDelay(20, () -> {
-            helper.assertTrue(spread(player, false, 1) > stationary, "The original draw window must have expired");
-            player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-            NeoForge.EVENT_BUS.post(new PlayerTickEvent.Pre(player));
-            player.setItemSlot(EquipmentSlot.MAINHAND, rifle);
-            assertClose(helper, spread(player, false, 1), stationary, "Redrawing the same rifle must start a new window");
-            helper.succeed();
-        });
+        player.getInventory().setItem(0, rifle);
+        player.getInventory().setItem(1, rifle.copy());
+        var profile = heldGunProfile(player);
+        float ordinarySpread = spread(player, profile, false, 1);
+
+        var coat = new ItemStack(ItemRegistry.MARSHAL_ARMOR_COAT.get());
+        var horse = helper.spawn(EntityType.HORSE, new BlockPos(2, 2, 2));
+        var mule = helper.spawn(EntityType.MULE, new BlockPos(3, 2, 2));
+        try {
+            helper.assertTrue(player.startRiding(horse, true), "Expected to mount the horse");
+            horse.setOnGround(true);
+            assertClose(helper, spread(player, profile, false, 1), ordinarySpread, "An eligible mount requires the coat");
+
+            player.setItemSlot(EquipmentSlot.CHEST, coat);
+            helper.assertTrue(spread(player, profile, false, 1) < ordinarySpread,
+                    "Equipping the coat on an eligible mount must improve spread immediately");
+            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            assertClose(helper, spread(player, profile, false, 1), ordinarySpread,
+                    "Removing the coat while mounted must restore ordinary spread immediately");
+            player.setItemSlot(EquipmentSlot.CHEST, coat);
+            player.stopRiding();
+            assertClose(helper, spread(player, profile, false, 1), ordinarySpread,
+                    "Dismounting must restore ordinary spread immediately");
+
+            player.getInventory().selected = 1;
+            var switchedProfile = heldGunProfile(player);
+            assertClose(helper, spread(player, switchedProfile, false, 1), ordinarySpread,
+                    "Switching guns on foot must leave ordinary spread in effect");
+
+            helper.assertTrue(player.startRiding(mule, true), "Expected to mount the mule");
+            mule.setOnGround(true);
+            assertClose(helper, spread(player, switchedProfile, false, 1), ordinarySpread,
+                    "Riding a mule must leave ordinary spread in effect");
+        } finally {
+            player.stopRiding();
+            horse.discard();
+            mule.discard();
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "gametest/basic_floor", batch = "artificesassortie.modifier")
@@ -110,13 +145,21 @@ public final class MarshalArmorGameTests {
     }
 
     private static float spread(Player player, boolean grounded, double movement) {
+        return spread(player, heldGunProfile(player), grounded, movement);
+    }
+
+    private static float spread(Player player, ShotProfile profile, boolean grounded, double movement) {
         player.setOnGround(grounded);
         player.xOld = player.getX() - movement;
         player.yOld = player.getY();
         player.zOld = player.getZ();
+        return GunplayManager.getSpreadForEntity(profile, player);
+    }
+
+    private static ShotProfile heldGunProfile(Player player) {
         var stack = player.getMainHandItem();
         var gun = (GunItem) stack.getItem();
-        return GunplayManager.getSpreadForEntity(GunplayManager.compose(player, gun.getGun(), stack), player);
+        return GunplayManager.compose(player, gun.getGun(), stack);
     }
 
     private static Vec3 fire(GameTestHelper helper, Player player) {

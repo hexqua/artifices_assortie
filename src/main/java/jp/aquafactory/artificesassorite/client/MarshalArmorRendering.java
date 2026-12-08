@@ -7,7 +7,9 @@ import jp.aquafactory.artificesassorite.item.armor.MarshalArmorItem;
 import jp.aquafactory.artificesassorite.item.armor.MarshalGunEffects;
 import jp.aquafactory.artificesassorite.registry.ItemRegistry;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -56,14 +58,29 @@ public final class MarshalArmorRendering {
     @SubscribeEvent
     public static void addTooltip(AddAttributeTooltipsEvent event) {
         var stack = event.getStack();
-        Component description;
+        var descriptionId = stack.getDescriptionId();
         if (stack.is(ItemRegistry.MARSHAL_ARMOR_COAT)) {
-            description = Component.translatable(stack.getDescriptionId() + ".desc", MarshalGunEffects.DRAW_WINDOW_TICKS / 20);
+            addCoatTooltip(event, descriptionId);
         } else if (stack.is(ItemRegistry.MARSHAL_ARMOR_LEGGINGS) || stack.is(ItemRegistry.MARSHAL_ARMOR_BOOTS)) {
-            description = Component.translatable(stack.getDescriptionId() + ".desc");
-        } else {
+            event.addTooltipLines(tooltipLine(descriptionId + ".desc", ChatFormatting.GOLD));
+        }
+    }
+
+    private static void addCoatTooltip(AddAttributeTooltipsEvent event, String descriptionId) {
+        if (!Screen.hasShiftDown()) {
+            event.addTooltipLines(tooltipLine(descriptionId + ".desc", ChatFormatting.GOLD),
+                    tooltipLine(descriptionId + ".help", ChatFormatting.GRAY));
             return;
         }
-        event.addTooltipLines(Component.literal(" ").append(description).withStyle(ChatFormatting.GOLD));
+
+        event.addTooltipLines(tooltipLine(descriptionId + ".detail.label", ChatFormatting.GOLD));
+        for (var mount : BuiltInRegistries.ENTITY_TYPE.getTagOrEmpty(MarshalGunEffects.MOUNTED_SHOOTING)) {
+            event.addTooltipLines(Component.literal(" * ").withStyle(ChatFormatting.DARK_GRAY)
+                    .append(mount.value().getDescription().copy().withStyle(ChatFormatting.GRAY)));
+        }
+    }
+
+    private static Component tooltipLine(String key, ChatFormatting color) {
+        return Component.literal(" ").append(Component.translatable(key)).withStyle(color);
     }
 }
