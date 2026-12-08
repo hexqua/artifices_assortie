@@ -7,6 +7,7 @@ import io.redspace.irons_artifice.gun.ShotProfile;
 import io.redspace.irons_artifice.item.GunItem;
 import io.redspace.irons_artifice.menu.GunContainer;
 import jp.aquafactory.artificesassorite.ArtificesAssortie;
+import jp.aquafactory.artificesassorite.compat.SpellbulletAmmo;
 import jp.aquafactory.artificesassorite.item.gun.GunAmmo;
 import jp.aquafactory.artificesassorite.registry.ItemRegistry;
 import net.minecraft.resources.ResourceLocation;
@@ -81,8 +82,7 @@ public final class EnchantedMagazineEvents {
         if (shooter.level().isClientSide() || !(gun.getItem() instanceof GunItem gunItem)) {
             return new ReserveRefill(0, 0);
         }
-        boolean spellbullet = EnchantedMagazineSpellbulletCompat.isLoaded() && shooter instanceof Player;
-        if (spellbullet && !EnchantedMagazineSpellbulletCompat.isNormalSelected((Player) shooter)) {
+        if (shooter instanceof Player player && !SpellbulletAmmo.isNormalSelected(player)) {
             return new ReserveRefill(0, 0);
         }
         var settings = EnchantedMagazine.settings(shooter);
@@ -99,9 +99,7 @@ public final class EnchantedMagazineEvents {
         for (int slot : effective) {
             missing += Math.max(0, target - EnchantedMagazine.stored(slots.getItem(slot)));
         }
-        long loaded = spellbullet
-                ? EnchantedMagazineSpellbulletCompat.takeNormalAmmo((Player) shooter, missing)
-                : GunAmmo.takeForReload(shooter, missing);
+        long loaded = GunAmmo.takeNormalForReload(shooter, missing);
         if (loaded == 0) {
             return new ReserveRefill(0, missing);
         }

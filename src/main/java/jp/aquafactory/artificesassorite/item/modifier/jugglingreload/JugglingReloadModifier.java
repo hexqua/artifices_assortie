@@ -6,6 +6,7 @@ import io.redspace.irons_artifice.entity.Bullet;
 import io.redspace.irons_artifice.gun.HitEntityAccumulator;
 import io.redspace.irons_artifice.modifier.GunModifier;
 import io.redspace.irons_artifice.modifier.OnHitEffect;
+import jp.aquafactory.artificesassorite.compat.SpellbulletAmmo;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -38,5 +39,11 @@ public final class JugglingReloadModifier implements GunModifier, OnHitEffect {
                 .withStyle(ChatFormatting.YELLOW));
         builder.accept(Component.translatable("item.artificesassortie.juggling_reload_coin.desc_5")
                 .withStyle(ChatFormatting.YELLOW));
+        if (SpellbulletAmmo.isLoaded()) {
+            builder.accept(Component.translatable("item.artificesassortie.juggling_reload_coin.spellbullet_desc_1")
+                    .withStyle(ChatFormatting.YELLOW));
+            builder.accept(Component.translatable("item.artificesassortie.juggling_reload_coin.spellbullet_desc_2")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
     }
 }

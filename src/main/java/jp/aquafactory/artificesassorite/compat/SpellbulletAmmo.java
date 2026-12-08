@@ -1,5 +1,7 @@
-package jp.aquafactory.artificesassorite.item.modifier.enchantedmagazine;
+package jp.aquafactory.artificesassorite.compat;
 
+import com.ironsspellbullet.component.ModDataComponents;
+import com.ironsspellbullet.component.SpellChamberData;
 import com.ironsspellbullet.event.ActiveSpellBulletManager;
 import com.ironsspellbullet.event.ReloadHelper;
 import io.redspace.irons_artifice.item.BulletContainerContents;
@@ -11,23 +13,43 @@ import net.neoforged.fml.ModList;
 
 import java.util.ArrayList;
 
-final class EnchantedMagazineSpellbulletCompat {
-    private EnchantedMagazineSpellbulletCompat() {}
+public final class SpellbulletAmmo {
+    private SpellbulletAmmo() {}
 
-    static boolean isLoaded() {
+    public static boolean isLoaded() {
         return ModList.get().isLoaded("irons_spell_bullet");
     }
 
-    static boolean isNormalSelected(Player player) {
-        return Loaded.isNormalSelected(player);
+    public static boolean isNormalSelected(Player player) {
+        return !isLoaded() || Loaded.isNormalSelected(player);
     }
 
-    static long takeNormalAmmo(Player player, long missing) {
-        return player.hasInfiniteMaterials() ? missing : Loaded.takeNormalAmmo(player, missing);
+    public static boolean hasSpellNext(ItemStack gun) {
+        return isLoaded() && Loaded.hasSpellNext(gun);
+    }
+
+    public static boolean hasChamberedSpell(ItemStack gun) {
+        return isLoaded() && Loaded.hasChamberedSpell(gun);
+    }
+
+    public static long takeNormalAmmo(Player player, long missing) {
+        return Loaded.takeNormalAmmo(player, missing);
     }
 
     // MOD の導入確認後にだけ Spellbullet のクラスを解決する。
     private static final class Loaded {
+        private static SpellChamberData chamber(ItemStack gun) {
+            return gun.getOrDefault(ModDataComponents.LOADED_SPELLS.get(), SpellChamberData.EMPTY);
+        }
+
+        private static boolean hasSpellNext(ItemStack gun) {
+            return chamber(gun).peekNext().hasSpell();
+        }
+
+        private static boolean hasChamberedSpell(ItemStack gun) {
+            return chamber(gun).loadedSpells().stream().anyMatch(SpellChamberData.SpellSlotEntry::hasSpell);
+        }
+
         private static boolean isNormalSelected(Player player) {
             return ActiveSpellBulletManager.NORMAL_BULLET.equals(ActiveSpellBulletManager.getSelectedSpell(player.getUUID()));
         }

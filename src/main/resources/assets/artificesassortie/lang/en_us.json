@@ -139,6 +139,8 @@
   "item.artificesassortie.juggling_reload_coin.desc_3": "Shoot the coin to instantly reload your held gun, including reserve ammo",
   "item.artificesassortie.juggling_reload_coin.desc_4": "This reload consumes ammo as usual",
   "item.artificesassortie.juggling_reload_coin.desc_5": "Reload to earn another extra shot",
+  "item.artificesassortie.juggling_reload_coin.spellbullet_desc_1": "Coin effects only trigger when normal ammo is selected and fired",
+  "item.artificesassortie.juggling_reload_coin.spellbullet_desc_2": "Guns loaded with spell bullets cannot be instantly reloaded",
   "item.artificesassortie.spell_imbuement_modifier.tooltip": "Craft with a school rune to change its school",
   "item.artificesassortie.spell_imbuement_modifier.desc_1": "%1$s%% Damage (+%2$s%% per additional modifier)",
   "item.artificesassortie.spell_imbuement_modifier.desc_2": "Affected by spell resistance as the %s school",

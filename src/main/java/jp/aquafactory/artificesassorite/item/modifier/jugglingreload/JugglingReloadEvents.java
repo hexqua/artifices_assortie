@@ -8,7 +8,9 @@ import io.redspace.irons_artifice.entity.Bullet;
 import io.redspace.irons_artifice.gun.ShotProfile;
 import io.redspace.irons_artifice.item.GunItem;
 import jp.aquafactory.artificesassorite.ArtificesAssortie;
+import jp.aquafactory.artificesassorite.compat.SpellbulletAmmo;
 import jp.aquafactory.artificesassorite.item.modifier.enchantedmagazine.EnchantedMagazine;
+import jp.aquafactory.artificesassorite.item.modifier.enchantedmagazine.EnchantedMagazineEvents;
 import jp.aquafactory.artificesassorite.network.Networks;
 import jp.aquafactory.artificesassorite.network.SyncReloadCoinShotPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -39,6 +41,8 @@ import java.util.WeakHashMap;
 public final class JugglingReloadEvents {
     static final ComponentType<Integer> COIN_COUNT = new ComponentType<>(id("juggling_reload_coin_count"), () -> 0);
     private static final ComponentType<Boolean> EXTRA_SHOT = new ComponentType<>(id("juggling_reload_extra_shot"), () -> false);
+    private static final ComponentType<SpellbulletShot> SPELLBULLET_SHOT = new ComponentType<>(
+            id("juggling_reload_spellbullet_shot"), () -> SpellbulletShot.INELIGIBLE);
     private static final ComponentType<Shot> LAST_ROUND = new ComponentType<>(id("juggling_reload_last_round"), () -> null);
     private static final Map<ServerPlayer, Session> SESSIONS = new WeakHashMap<>();
 
@@ -47,26 +51,44 @@ public final class JugglingReloadEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void selectExtraShot(AmmoEvent.Amount event) {
         var profile = event.getShotProfile();
-        if (event.getAmmoToConsume() != 1 || profile.peek(COIN_COUNT) == 0 || !profile.magazineContents().isEmpty()
-                || !(event.getEntity() instanceof Player player) || rounds(player, profile.itemStack()) != 0) {
-            return;
-        }
-
-        boolean allowed;
-        if (player instanceof ServerPlayer serverPlayer) {
-            var session = SESSIONS.get(serverPlayer);
-            if (session == null) {
-                return;
-            }
-            session.refresh(serverPlayer);
-            allowed = !session.coins.isEmpty() && session.gun == profile.itemStack();
-        } else {
-            allowed = ReloadCoinClientBridge.canFire.test(player, profile.itemStack());
-        }
-        if (allowed) {
+        if (event.getAmmoToConsume() == 1 && canUseExtraShot(event.getEntity(), profile)) {
             profile.components().set(EXTRA_SHOT, true);
             event.setAmmoToConsume(0);
         }
+    }
+
+    public static boolean canUseExtraShot(LivingEntity shooter, ShotProfile profile) {
+        var gun = profile.itemStack();
+        if (!(shooter instanceof Player player) || player.getMainHandItem() != gun || profile.peek(COIN_COUNT) == 0
+                || !profile.magazineContents().isEmpty() || rounds(player, gun) != 0
+                || !SpellbulletAmmo.isNormalSelected(player)) {
+            return false;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            var session = SESSIONS.get(serverPlayer);
+            return session != null && session.gun == gun && session.slot == player.getInventory().selected
+                    && session.coins.stream().anyMatch(coin -> !coin.isRemoved() && coin.level() == player.level());
+        }
+        return ReloadCoinClientBridge.canFire.test(player, gun);
+    }
+
+    public static boolean usesExtraShot(ShotProfile profile) {
+        return profile.peek(EXTRA_SHOT);
+    }
+
+    public static void recordSpellbulletShot(LivingEntity shooter, ShotProfile profile) {
+        if (shooter instanceof Player player && SpellbulletAmmo.isNormalSelected(player)) {
+            // Spellbullet が非対応の魔法を外しても、装填されていた弾種で判定できるようにする。
+            var ammo = SpellbulletAmmo.hasSpellNext(profile.itemStack())
+                    ? SpellbulletShot.SPECIAL_CHAMBER : SpellbulletShot.NORMAL;
+            profile.components().set(SPELLBULLET_SHOT, ammo);
+        }
+    }
+
+    private static boolean allowsCoinEffects(ShotProfile profile) {
+        var shot = profile.peek(SPELLBULLET_SHOT);
+        return shot == SpellbulletShot.NORMAL || (shot == SpellbulletShot.SPECIAL_CHAMBER
+                && (EnchantedMagazineEvents.usesReserve(profile) || usesExtraShot(profile)));
     }
 
     @SubscribeEvent
@@ -74,7 +96,8 @@ public final class JugglingReloadEvents {
         var profile = event.getShotProfile();
         int coinCount = profile.peek(COIN_COUNT);
         if (!(event.getEntity() instanceof ServerPlayer player) || coinCount == 0
-                || profile.peek(EXTRA_SHOT) || player.getMainHandItem() != profile.itemStack()) {
+                || usesExtraShot(profile) || player.getMainHandItem() != profile.itemStack()
+                || (SpellbulletAmmo.isLoaded() && !allowsCoinEffects(profile))) {
             return;
         }
         var gun = profile.itemStack();
@@ -94,7 +117,7 @@ public final class JugglingReloadEvents {
             return;
         }
         var profile = event.getShotProfile();
-        if (profile.peek(EXTRA_SHOT)) {
+        if (usesExtraShot(profile)) {
             var session = SESSIONS.get(player);
             if (session != null) {
                 session.clearExtraShot(player);
@@ -147,16 +170,32 @@ public final class JugglingReloadEvents {
         if (!(event.getRayTraceResult() instanceof EntityHitResult hit) || !(hit.getEntity() instanceof ReloadCoin coin)) {
             return;
         }
+        var bullet = event.getBullet();
+        var owner = bullet.getOwner();
+        if (SpellbulletAmmo.isLoaded() && !(owner instanceof ServerPlayer player && canRecover(player, coin, bullet))) {
+            // 発射時の弾種はサーバーが持つため、クライアントは除去の同期まで弾を通す。
+            bullet.markPierced(coin);
+            event.setCanceled(true);
+            event.setHitState(Bullet.HitState.CONTINUE);
+            return;
+        }
         event.setCanceled(true);
         event.setHitState(coin.isInvulnerable() || coin.isRemoved() ? Bullet.HitState.CONTINUE : Bullet.HitState.DISCARD);
         if (event.getHitState() != Bullet.HitState.DISCARD || coin.level().isClientSide()) {
             return;
         }
         coin.strike();
-        if (event.getBullet().getOwner() instanceof ServerPlayer player && player.isAlive()
+        if (owner instanceof ServerPlayer player && player.isAlive()
                 && !player.isSpectator() && player.level() == coin.level()) {
             JugglingReloadRecovery.reload(player);
         }
+    }
+
+    private static boolean canRecover(ServerPlayer player, ReloadCoin coin, Bullet bullet) {
+        var gun = player.getMainHandItem();
+        return player.isAlive() && !player.isSpectator() && player.level() == coin.level()
+                && gun.getItem() instanceof GunItem && allowsCoinEffects(bullet.getProfile())
+                && SpellbulletAmmo.isNormalSelected(player) && !SpellbulletAmmo.hasChamberedSpell(gun);
     }
 
     public static void heldItemChanged(ServerPlayer player) {
@@ -232,6 +271,10 @@ public final class JugglingReloadEvents {
 
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(ArtificesAssortie.MODID, path);
+    }
+
+    private enum SpellbulletShot {
+        INELIGIBLE, SPECIAL_CHAMBER, NORMAL
     }
 
     private static final class Session {
