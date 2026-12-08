@@ -6,6 +6,7 @@
 
 - やり取り、文書、レビュー、コミットメッセージは原則日本語。
 - プレイヤー向けテキストは lang を使う。config の comment、Issue フォームなど言語選択できない部分は英語。GameTest の assertion、例外、ログなど診断文字列も検索性のため英語にする。
+- README.md と AGENTS.md で扱う任意 MOD の情報は、依存関係・実行構成・検証目的までとする。個別の連携仕様はゲーム内の説明を基本とし、補足文書が必要な場合は `docs/` 配下で管理する。
 - コメントは「なぜ」を日本語で説明する。UTF-8（BOM なし）を使用する。日本語・翻訳・Markdown・Skill の編集前に `.codex/skills/text-encoding-hygiene/SKILL.md` を読む。
 
 ## 対象と環境
