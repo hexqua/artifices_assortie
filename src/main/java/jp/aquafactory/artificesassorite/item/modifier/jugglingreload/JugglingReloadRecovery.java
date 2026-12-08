@@ -22,7 +22,7 @@ final class JugglingReloadRecovery {
         }
         var magazine = GunItem.getMagazine(gun);
         int missing = magazine.missing(gunItem.magazineCapacity());
-        int loaded = (int) GunAmmo.takeForReload(player, missing);
+        int loaded = (int) GunAmmo.takeNormalForReload(player, missing);
         if (loaded > 0) {
             GunItem.setMagazine(gun, magazine.with(magazine.count() + loaded));
         }

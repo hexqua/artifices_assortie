@@ -3,6 +3,7 @@ package jp.aquafactory.artificesassorite.item.modifier.enchantedmagazine;
 import io.redspace.irons_artifice.data.ShotComponentMap;
 import io.redspace.irons_artifice.modifier.GunModifier;
 import io.redspace.irons_artifice.modifier.ModifierItem;
+import jp.aquafactory.artificesassorite.compat.SpellbulletAmmo;
 import jp.aquafactory.artificesassorite.config.ServerConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -43,6 +44,9 @@ public final class EnchantedMagazineItem extends ModifierItem {
             builder.accept(Component.translatable(KEY + "desc_3").withStyle(ChatFormatting.YELLOW));
             if (settings.limitEffectiveCountByCapacity()) {
                 builder.accept(Component.translatable(KEY + "desc_4").withStyle(ChatFormatting.YELLOW));
+            }
+            if (SpellbulletAmmo.isLoaded()) {
+                builder.accept(Component.translatable(KEY + "spellbullet_desc").withStyle(ChatFormatting.YELLOW));
             }
         }
     }

@@ -45,6 +45,13 @@ repositories {
         content { includeGroup 'maven.modrinth' }
     }
     maven {
+        url = uri('https://cursemaven.com')
+        content {
+            includeModule 'curse.maven', 'arms-n-artifice-heavy-artillery-1777174'
+            includeModule 'curse.maven', 'irons-arms-n-artifice-spellbullet-1782099'
+        }
+    }
+    maven {
         url = uri('https://mvn.devos.one/snapshots')
         content { includeGroup 'com.tterrag.registrate' }
     }
@@ -70,14 +77,22 @@ Map<String, List<String>> runtimeModules = [
         irons       : ['irons_spellbooks', 'curios', 'playeranimator', 'atlas_api', 'irons_jewelry'],
         magic       : ['malum', 'lodestone'],
         create      : ['create', 'ponder'],
+        compat      : ['artifice_heavy_artillery'],
+        spellbullet : ['irons_spell_bullet'],
         graphic     : ['sodium', 'sodiumdynamiclights', 'chloride', 'reeses_sodium_options'],
 ]
+def baseModules = ['target_dummy', 'utility']
+def magicModules = ['irons', 'magic']
+def compatModules = ['compat']
 Map<String, List<String>> runtimeProfiles = [
-        ''    : ['target_dummy', 'utility'],
-        Irons : ['target_dummy', 'utility', 'irons'],
-        Magic : ['target_dummy', 'utility', 'irons', 'magic'],
-        Create: ['target_dummy', 'utility', 'create'],
+        ''         : baseModules,
+        Irons      : baseModules + ['irons'],
+        Magic      : baseModules + magicModules,
+        Create     : baseModules + ['create'],
+        Compat     : baseModules + compatModules,
+        Spellbullet: baseModules + compatModules + magicModules + ['spellbullet'],
 ]
+def gameTestModules = runtimeProfiles.values().flatten().unique()
 
 configurations {
     runtimeClasspath.extendsFrom localRuntime
@@ -114,7 +129,7 @@ neoForge {
                 systemProperty 'neoforge.enabledGameTestNamespaces', gameTestNamespace
                 systemProperty requiredOptionalModsProperty, expectedMods
                 // 別構成の MOD が標準 classpath へ漏れていないことも確認する。
-                String excludedMods = ['irons', 'magic', 'create'].findAll { !modules.contains(it) }
+                String excludedMods = (gameTestModules - modules)
                         .collectMany { String module -> runtimeModules[module] }.join(',')
                 systemProperty 'artificesassortie.excludedProfileMods', excludedMods
                 programArguments.addAll '--world', "${gameTestWorldName}${suffix.toLowerCase(Locale.ROOT)}".toString()
@@ -234,6 +249,7 @@ dependencies {
     compileOnly "maven.modrinth:malum:${malum_modrinth_version_id}"
     compileOnly "maven.modrinth:lodestonelib:${lodestone_modrinth_version_id}"
     compileOnly "maven.modrinth:jei:${jei_modrinth_version_id}"
+    compileOnly "curse.maven:irons-arms-n-artifice-spellbullet-1782099:${spellbullet_curseforge_file_id}"
 
     target_dummyRuntimeOnly "maven.modrinth:moonlight:${moonlight_modrinth_version_id}"
     target_dummyRuntimeOnly "maven.modrinth:Adega8YN:${target_dummy_modrinth_version_id}"
@@ -251,6 +267,8 @@ dependencies {
     magicRuntimeOnly "maven.modrinth:malum:${malum_modrinth_version_id}"
     magicRuntimeOnly "maven.modrinth:lodestonelib:${lodestone_modrinth_version_id}"
     createRuntimeOnly "maven.modrinth:create:${create_modrinth_version_id}"
+    compatRuntimeOnly "curse.maven:arms-n-artifice-heavy-artillery-1777174:${heavy_artillery_curseforge_file_id}"
+    spellbulletRuntimeOnly "curse.maven:irons-arms-n-artifice-spellbullet-1782099:${spellbullet_curseforge_file_id}"
 
     // Constellation と同じ実績のある描画構成を維持する。
     sodiumShell "net.caffeinemc:sodium-neoforge:${sodium_version}"
@@ -283,6 +301,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             irons_spells_version   : irons_spells_version,
             malum_version          : malum_version,
             jei_version            : jei_version,
+            spellbullet_version    : spellbullet_version,
     ]
     inputs.properties replaceProperties
     expand replaceProperties

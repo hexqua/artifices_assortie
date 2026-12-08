@@ -3,13 +3,16 @@ package jp.aquafactory.artificesassorite.item.modifier.enchantedmagazine;
 import io.redspace.irons_artifice.api.AmmoEvent;
 import io.redspace.irons_artifice.api.GunShootEvent;
 import io.redspace.irons_artifice.data.ComponentType;
+import io.redspace.irons_artifice.gun.ShotProfile;
 import io.redspace.irons_artifice.item.GunItem;
 import io.redspace.irons_artifice.menu.GunContainer;
 import jp.aquafactory.artificesassorite.ArtificesAssortie;
+import jp.aquafactory.artificesassorite.compat.SpellbulletAmmo;
 import jp.aquafactory.artificesassorite.item.gun.GunAmmo;
 import jp.aquafactory.artificesassorite.registry.ItemRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -31,14 +34,29 @@ public final class EnchantedMagazineEvents {
         if (event.getAmmoToConsume() != 1 || !GunItem.getMagazine(profile.itemStack()).isEmpty()) {
             return;
         }
+        int slot = findReserveSlot(event.getEntity(), profile);
+        if (slot >= 0) {
+            profile.components().set(RESERVE_SLOT, slot);
+            event.setAmmoToConsume(0);
+        }
+    }
+
+    public static boolean canUseReserve(LivingEntity shooter, ShotProfile profile) {
+        return GunItem.getMagazine(profile.itemStack()).isEmpty() && findReserveSlot(shooter, profile) >= 0;
+    }
+
+    public static boolean usesReserve(ShotProfile profile) {
+        return profile.peek(RESERVE_SLOT) >= 0;
+    }
+
+    private static int findReserveSlot(LivingEntity shooter, ShotProfile profile) {
         var slots = new GunContainer(profile.itemStack());
-        for (int slot : EnchantedMagazine.effectiveSlots(slots, profile.gun().magazineCapacity(), EnchantedMagazine.settings(event.getEntity()))) {
+        for (int slot : EnchantedMagazine.effectiveSlots(slots, profile.gun().magazineCapacity(), EnchantedMagazine.settings(shooter))) {
             if (EnchantedMagazine.stored(slots.getItem(slot)) > 0) {
-                profile.components().set(RESERVE_SLOT, slot);
-                event.setAmmoToConsume(0);
-                return;
+                return slot;
             }
         }
+        return -1;
     }
 
     @SubscribeEvent
@@ -64,6 +82,9 @@ public final class EnchantedMagazineEvents {
         if (shooter.level().isClientSide() || !(gun.getItem() instanceof GunItem gunItem)) {
             return new ReserveRefill(0, 0);
         }
+        if (shooter instanceof Player player && !SpellbulletAmmo.isNormalSelected(player)) {
+            return new ReserveRefill(0, 0);
+        }
         var settings = EnchantedMagazine.settings(shooter);
         if (settings.reserveAmmoRatio() == 0) {
             return new ReserveRefill(0, 0);
@@ -78,7 +99,7 @@ public final class EnchantedMagazineEvents {
         for (int slot : effective) {
             missing += Math.max(0, target - EnchantedMagazine.stored(slots.getItem(slot)));
         }
-        long loaded = GunAmmo.takeForReload(shooter, missing);
+        long loaded = GunAmmo.takeNormalForReload(shooter, missing);
         if (loaded == 0) {
             return new ReserveRefill(0, missing);
         }

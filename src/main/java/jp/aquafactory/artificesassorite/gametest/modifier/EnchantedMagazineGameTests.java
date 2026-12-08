@@ -1,11 +1,16 @@
 package jp.aquafactory.artificesassorite.gametest.modifier;
 
+import com.ironsspellbullet.component.ModDataComponents;
+import com.ironsspellbullet.event.ActiveSpellBulletManager;
+import com.ironsspellbullet.event.GunplayEvents;
+import com.ironsspellbullet.event.ReloadHelper;
 import io.redspace.irons_artifice.api.AmmoEvent;
 import io.redspace.irons_artifice.api.GunAboutToShootEvent;
 import io.redspace.irons_artifice.api.GunShootEvent;
 import io.redspace.irons_artifice.data.ReloadResult;
 import io.redspace.irons_artifice.data.ShotComponents;
 import io.redspace.irons_artifice.events.ServerEvents;
+import io.redspace.irons_artifice.item.BulletContainerContents;
 import io.redspace.irons_artifice.item.BulletContainerItem;
 import io.redspace.irons_artifice.item.FireDelayState;
 import io.redspace.irons_artifice.item.FireOutcome;
@@ -14,7 +19,9 @@ import io.redspace.irons_artifice.item.GunplayManager;
 import io.redspace.irons_artifice.item.MagazineContents;
 import io.redspace.irons_artifice.menu.GunContainer;
 import io.redspace.irons_artifice.menu.GunModifierMenu;
+import io.redspace.irons_artifice.registry.DataComponentRegistry;
 import io.redspace.irons_artifice.registry.IronsArtificeItems;
+import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import jp.aquafactory.artificesassorite.ArtificesAssortie;
 import jp.aquafactory.artificesassorite.api.ReserveAmmoApi;
 import jp.aquafactory.artificesassorite.api.ReserveAmmoApi.ConsumptionOrder;
@@ -28,16 +35,19 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -261,6 +271,11 @@ public final class EnchantedMagazineGameTests {
                     "The enabled capacity warning must appear in yellow");
             h.assertTrue(((TranslatableContents) line(lines, "desc_2").getContents()).getArgs()[0].equals("17.5"),
                     "Fractional server percentages must display without rounding artifacts");
+            var spellbullet = line(lines, "spellbullet_desc");
+            h.assertTrue(ModList.get().isLoaded("irons_spell_bullet")
+                            ? spellbullet != null && TextColor.fromLegacyFormat(ChatFormatting.YELLOW).equals(spellbullet.getStyle().getColor())
+                            : spellbullet == null,
+                    "Only the Spellbullet profile must include the yellow compatibility description");
         } finally {
             ServerConfig.updateClient(previous);
         }
@@ -335,6 +350,10 @@ public final class EnchantedMagazineGameTests {
     private static void reload(ModifierTestFixture f, ItemStack gun) {
         f.helper.assertTrue(GunplayManager.attemptStartReload(f.player, gun) == ReloadResult.STARTING_RELOAD,
                 "The normal reload must start");
+        finishReload(f, gun);
+    }
+
+    private static void finishReload(ModifierTestFixture f, ItemStack gun) {
         for (int tick = 0; tick < 100 && GunItem.isReloading(gun); tick++) {
             ServerEvents.onEntityTick(new EntityTickEvent.Post(f.player));
         }
@@ -365,5 +384,119 @@ public final class EnchantedMagazineGameTests {
                 defaults.spellImbuement(), defaults.excavation(), defaults.healingOil(), defaults.harmingOil(),
                 defaults.movementFire(), defaults.gyroscopeCalibration(), defaults.shockAbsorber(),
                 new ModifierValues.EnchantedMagazine(ratio, limit));
+    }
+
+    @GameTest(template = "gametest/basic_floor", batch = "artificesassortie.modifier")
+    public static void spellbulletReserveRefillsOnlyFromNormalAmmo(GameTestHelper h) throws Exception {
+        if (ModList.get().isLoaded("irons_spell_bullet")) {
+            SpellbulletTests.normalRefill(h);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "gametest/basic_floor", batch = "artificesassortie.modifier")
+    public static void spellbulletReserveSurvivesSpecialReloadAndFiresNormalRounds(GameTestHelper h) throws Exception {
+        if (ModList.get().isLoaded("irons_spell_bullet")) {
+            SpellbulletTests.specialReloadAndReserveShots(h);
+        }
+        h.succeed();
+    }
+
+    private static final class SpellbulletTests {
+        private static final ResourceLocation SPELL = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "heal");
+
+        private static ItemStack spellBullets(GameTestHelper h, int count) {
+            var spell = SpellRegistry.getSpell(SPELL);
+            h.assertTrue(spell != null && SPELL.equals(spell.getSpellResource()), "The healing spell must be registered");
+            return ReloadHelper.createSpellBullet(spell, 1, count);
+        }
+
+        private static void normalRefill(GameTestHelper h) throws Exception {
+            try (var f = new ModifierTestFixture(h);
+                 var config = ServerConfig.overrideForGameTest(settings(1, true))) {
+                var gun = equip(f, "musket", 2, 0);
+                var looseSpecial = spellBullets(h, 2);
+                var box = new ItemStack(IronsArtificeItems.BULLET_BOX.get());
+                box.set(DataComponentRegistry.BULLET_POUCH.get(), new BulletContainerContents(
+                        BulletContainerItem.contents(box).capacity(), List.of(spellBullets(h, 3), bullets(1))));
+                f.player.getInventory().setItem(1, looseSpecial);
+                f.player.getInventory().setItem(2, bullets(2));
+                f.player.getInventory().setItem(3, box);
+
+                reload(f, gun);
+
+                h.assertTrue(GunItem.getMagazine(gun).count() == 1 && ReserveAmmoApi.count(f.player, gun) == 1
+                                && f.player.getInventory().getItem(2).isEmpty() && BulletContainerItem.count(box) == 4,
+                        "The main magazine and effective reserve must consume only the two loose normal bullets");
+                h.assertTrue(looseSpecial.getCount() == 2, "Loose spell bullets must be preserved");
+
+                h.assertTrue(fire(f) == FireOutcome.FIRED && fire(f) == FireOutcome.FIRED,
+                        "The loaded main and reserve rounds must both fire");
+                f.player.getInventory().setItem(2, bullets(1));
+                reload(f, gun);
+                var boxContents = BulletContainerItem.contents(box).stacks();
+                h.assertTrue(ReserveAmmoApi.count(f.player, gun) == 1 && boxContents.size() == 1
+                                && ReloadHelper.matchesSpell(boxContents.getFirst(), SPELL.toString())
+                                && boxContents.getFirst().getCount() == 3 && looseSpecial.getCount() == 2,
+                        "Reserve refill must skip spell bullets at the front of the box and consume the normal bullet");
+            }
+        }
+
+        private static void specialReloadAndReserveShots(GameTestHelper h) throws Exception {
+            try (var f = new ModifierTestFixture(h);
+                 var config = ServerConfig.overrideForGameTest(settings(1, true))) {
+                var gun = equip(f, "musket", 1, 0);
+                var slots = new GunContainer(gun);
+                slots.getItem(0).set(EnchantedMagazine.RESERVE_AMMO, 1);
+                slots.setChanged();
+                var normal = bullets(4);
+                var special = spellBullets(h, 4);
+                f.player.getInventory().setItem(1, normal);
+                f.player.getInventory().setItem(2, special);
+                var playerId = f.player.getUUID();
+                try {
+                    h.assertTrue(GunplayManager.attemptStartReload(f.player, gun) == ReloadResult.STARTING_RELOAD,
+                            "Reload must start while normal ammo is selected");
+                    ActiveSpellBulletManager.setSelectedSpell(playerId, SPELL.toString());
+                    finishReload(f, gun);
+                    var chamber = gun.get(ModDataComponents.LOADED_SPELLS.get());
+                    h.assertTrue(chamber != null && SPELL.toString().equals(chamber.peekNext().spellId())
+                                    && normal.getCount() == 4 && special.getCount() == 3
+                                    && ReserveAmmoApi.count(f.player, gun) == 1,
+                            "Reload must use the selection at completion and preserve the existing reserve");
+                    h.assertTrue(f.compose().peek(GunplayEvents.SHOT_SPELL).hasSpell() && fire(f) == FireOutcome.FIRED
+                                    && GunItem.getMagazine(gun).isEmpty() && ReserveAmmoApi.count(f.player, gun) == 1,
+                            "The first shot must use the loaded spell bullet and preserve the reserve");
+                    assertNormalReserveShot(h, f, gun);
+
+                    reload(f, gun);
+                    h.assertTrue(GunItem.getMagazine(gun).count() == 1 && ReserveAmmoApi.count(f.player, gun) == 0
+                                    && normal.getCount() == 4 && special.getCount() == 2,
+                            "Reloading with spell bullets must leave an exhausted reserve empty");
+
+                    f.player.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+                    h.assertTrue(f.player.hasInfiniteMaterials() && f.compose().peek(GunplayEvents.SHOT_SPELL).hasSpell(),
+                            "The selected spell must be active for regular creative shots");
+                    h.assertTrue(fire(f) == FireOutcome.FIRED && GunItem.getMagazine(gun).isEmpty(),
+                            "The creative shot must empty the main magazine");
+                    slots = new GunContainer(gun);
+                    slots.getItem(0).set(EnchantedMagazine.RESERVE_AMMO, 1);
+                    slots.setChanged();
+                    assertNormalReserveShot(h, f, gun);
+                } finally {
+                    ActiveSpellBulletManager.clear(playerId);
+                }
+            }
+        }
+
+        private static void assertNormalReserveShot(GameTestHelper h, ModifierTestFixture f, ItemStack gun) {
+            var profile = f.compose();
+            h.assertTrue(!profile.peek(GunplayEvents.SHOT_SPELL).hasSpell() && profile.value(ShotComponents.DAMAGE) > 0,
+                    "A reserve shot must use the normal shot profile and preserve bullet damage");
+            h.assertTrue(fire(f) == FireOutcome.FIRED && GunItem.getMagazine(gun).isEmpty()
+                            && ReserveAmmoApi.count(f.player, gun) == 0
+                            && SPELL.toString().equals(ActiveSpellBulletManager.getSelectedSpell(f.player.getUUID())),
+                    "Firing a reserve round must spend one round and leave the spell selection intact");
+        }
     }
 }

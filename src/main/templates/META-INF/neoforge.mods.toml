@@ -88,3 +88,10 @@ config="${mod_id}.mixins.json"
     versionRange="[${jei_version},)"
     ordering="AFTER"
     side="CLIENT"
+
+[[dependencies."${mod_id}"]]
+    modId="irons_spell_bullet"
+    type="optional"
+    versionRange="[${spellbullet_version},)"
+    ordering="AFTER"
+    side="BOTH"

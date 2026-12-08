@@ -1,6 +1,11 @@
 package jp.aquafactory.artificesassorite.gametest.modifier;
 
 import com.mojang.authlib.GameProfile;
+import com.ironsspellbullet.component.ModDataComponents;
+import com.ironsspellbullet.component.SpellChamberData;
+import com.ironsspellbullet.event.ActiveSpellBulletManager;
+import com.ironsspellbullet.event.GunplayEvents;
+import com.ironsspellbullet.event.ReloadHelper;
 import io.redspace.irons_artifice.api.AmmoEvent;
 import io.redspace.irons_artifice.api.GunAboutToShootEvent;
 import io.redspace.irons_artifice.api.GunShootEvent;
@@ -18,6 +23,8 @@ import io.redspace.irons_artifice.item.GunplayManager;
 import io.redspace.irons_artifice.item.MagazineContents;
 import io.redspace.irons_artifice.menu.GunContainer;
 import io.redspace.irons_artifice.registry.IronsArtificeItems;
+import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
+import io.redspace.ironsspellbooks.entity.spells.magic_missile.MagicMissileProjectile;
 import jp.aquafactory.artificesassorite.ArtificesAssortie;
 import jp.aquafactory.artificesassorite.config.ModifierValues;
 import jp.aquafactory.artificesassorite.config.ServerConfig;
@@ -31,10 +38,12 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
@@ -46,6 +55,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,6 +68,8 @@ import java.util.function.Consumer;
 
 @GameTestHolder(ArtificesAssortie.MODID)
 @PrefixGameTestTemplate(false)
+// GameTest がアノテーションから探索して呼び出す。
+@SuppressWarnings("unused")
 public final class JugglingReloadGameTests {
     private static final String TEMPLATE = "gametest/basic_floor";
     private static final String BATCH = "artificesassortie.juggling_reload";
@@ -360,6 +372,204 @@ public final class JugglingReloadGameTests {
             }
         }
         h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH)
+    public static void spellbulletReserveAndExtraShotRespectNormalSelection(GameTestHelper h) {
+        if (ModList.get().isLoaded("irons_spell_bullet")) {
+            SpellbulletTests.reserveAndExtraShot(h);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH)
+    public static void spellbulletImpactAndFallbackShotsDoNotProduceCoins(GameTestHelper h) {
+        if (ModList.get().isLoaded("irons_spell_bullet")) {
+            SpellbulletTests.impactAndFallback(h);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = BATCH)
+    public static void spellbulletCoinRecoveryRequiresNormalAmmoAndPreservesSpecialStock(GameTestHelper h) throws Exception {
+        if (ModList.get().isLoaded("irons_spell_bullet")) {
+            SpellbulletTests.recovery(h);
+        }
+        h.succeed();
+    }
+
+    private static final class SpellbulletTests {
+        private static final ResourceLocation HEAL = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "heal");
+        private static final String MAGIC_MISSILE = "irons_spellbooks:magic_missile";
+        private static final SpellChamberData HEAL_CHAMBER = new SpellChamberData(List.of(
+                new SpellChamberData.SpellSlotEntry(HEAL.toString(), 1)));
+
+        private static void reserveAndExtraShot(GameTestHelper h) {
+            try (var arena = new Arena(h)) {
+                var f = arena.fixture;
+                var playerId = f.player.getUUID();
+                var target = f.target();
+                try {
+                    f.player.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+                    var gun = equip(f, 0, 1);
+                    ActiveSpellBulletManager.setSelectedSpell(playerId, MAGIC_MISSILE);
+                    GunItem.setMagazine(gun, new MagazineContents(1));
+                    h.assertTrue(fire(f) == FireOutcome.FIRED && rounds(gun) == 0,
+                            "A creative main-magazine round must fire with the selected spell");
+                    var missiles = h.getLevel().getEntitiesOfClass(MagicMissileProjectile.class, arena.bounds,
+                            missile -> missile.getOwner() == f.player);
+                    try {
+                        h.assertTrue(missiles.size() == 1 && arena.bullets().isEmpty(),
+                                "Magic Missile must travel as its spell projectile instead of an Artifice bullet");
+                    } finally {
+                        missiles.forEach(MagicMissileProjectile::discard);
+                    }
+                    arena.hit(arena.fire().getFirst(), target);
+                    h.assertTrue(reserve(gun) == 0 && arena.coins().isEmpty(),
+                            "A reserve round must fire normally without creating a coin in spell ammo mode");
+
+                    gun = equip(f, 0, 1);
+                    ActiveSpellBulletManager.clear(playerId);
+                    var last = arena.fire().getFirst();
+                    ActiveSpellBulletManager.setSelectedSpell(playerId, MAGIC_MISSILE);
+                    arena.hit(last, target);
+                    h.assertTrue(reserve(gun) == 0 && arena.coins().size() == 1,
+                            "A normal last reserve round must keep its coin eligibility in flight");
+                    h.assertTrue(fire(f) == FireOutcome.EMPTY_MAGAZINE,
+                            "Spell selection must pause the extra shot even in creative mode");
+
+                    ActiveSpellBulletManager.clear(playerId);
+                    gun.set(ModDataComponents.LOADED_SPELLS.get(), HEAL_CHAMBER);
+                    var extra = arena.fire().getFirst();
+                    h.assertTrue(!extra.getProfile().peek(GunplayEvents.SHOT_SPELL).hasSpell()
+                                    && extra.resolveDamage() > 0 && HEAL_CHAMBER.equals(gun.get(ModDataComponents.LOADED_SPELLS.get())),
+                            "The extra shot must remain normal and leave spell chamber records intact");
+                    arena.hit(extra, target);
+                    h.assertTrue(arena.coins().size() == 1 && fire(f) == FireOutcome.EMPTY_MAGAZINE,
+                            "Returning to normal ammo must grant exactly one extra shot without another coin");
+                } finally {
+                    ActiveSpellBulletManager.clear(playerId);
+                    target.discard();
+                }
+            }
+        }
+
+        private static void impactAndFallback(GameTestHelper h) {
+            try (var arena = new Arena(h)) {
+                var f = arena.fixture;
+                var target = f.target();
+                try {
+                    var gun = equip(f, 1, NO_RESERVE_MODIFIER);
+                    gun.set(ModDataComponents.LOADED_SPELLS.get(), HEAL_CHAMBER);
+                    var impactSpell = arena.fire().getFirst();
+                    h.assertTrue(impactSpell.getProfile().peek(GunplayEvents.SHOT_SPELL).hasSpell(),
+                            "Normal selection must still fire the spell loaded in the chamber");
+                    arena.hit(impactSpell, target);
+                    h.assertTrue(rounds(gun) == 0 && arena.coins().isEmpty(),
+                            "An impact-triggered spell shot must not create a coin");
+
+                    var shotgun = f.equip("blunderbuss", ItemRegistry.JUGGLING_RELOAD_COIN.get(), 1);
+                    GunItem.setMagazine(shotgun, new MagazineContents(1));
+                    shotgun.set(ModDataComponents.LOADED_SPELLS.get(), HEAL_CHAMBER);
+                    var fallback = arena.fire();
+                    h.assertTrue(!fallback.getFirst().getProfile().peek(GunplayEvents.SHOT_SPELL).hasSpell(),
+                            "A shotgun must fall back to normal projectiles for an incompatible loaded spell");
+                    for (var pellet : fallback) {
+                        arena.hit(pellet, target);
+                    }
+                    h.assertTrue(rounds(shotgun) == 0 && arena.coins().isEmpty(),
+                            "Normal-looking pellets from a spell round must not create a coin");
+                } finally {
+                    target.discard();
+                }
+            }
+        }
+
+        private static void recovery(GameTestHelper h) throws Exception {
+            try (var ignored = ServerConfig.overrideForGameTest(ModifierValues.DEFAULTS);
+                 var producer = new Arena(h); var collector = new Arena(h)) {
+                var f = collector.fixture;
+                var playerId = f.player.getUUID();
+                var coin = producer.makeCoin(equip(producer.fixture, 1, NO_RESERVE_MODIFIER));
+                arm(coin);
+                coin.setPos(h.absoluteVec(new Vec3(3, 5, 3)));
+                coin.setDeltaMovement(Vec3.ZERO);
+                var gun = equip(f, 1, 0);
+                var spell = SpellRegistry.getSpell(HEAL);
+                var looseSpecial = ReloadHelper.createSpellBullet(spell, 1, 2);
+                var box = new ItemStack(IronsArtificeItems.BULLET_BOX.get());
+                int capacity = ((GunItem) gun.getItem()).magazineCapacity();
+                int reserveTarget = (int) Math.ceil(capacity * ModifierValues.DEFAULTS.enchantedMagazine().reserveAmmoRatio());
+                int boxedNormal = capacity + reserveTarget - 2;
+                f.player.getInventory().setItem(1, looseSpecial);
+                f.player.getInventory().setItem(2, box);
+                h.assertTrue(BulletContainerItem.storeInPouches(f.player.getInventory(),
+                                new ItemStack(IronsArtificeItems.BULLET.get(), boxedNormal)) == boxedNormal
+                                && BulletContainerItem.storeInPouches(f.player.getInventory(),
+                                ReloadHelper.createSpellBullet(spell, 1, 3)) == 3,
+                        "The mixed box must store spell rounds ahead of the normal rounds");
+                try {
+                    gun.set(ModDataComponents.LOADED_SPELLS.get(), HEAL_CHAMBER);
+                    collector.hitCoin(coin, collector.fire().getFirst());
+                    h.assertTrue(!coin.isRemoved(), "An impact-triggered spell must leave a reload coin intact");
+
+                    GunItem.setMagazine(gun, new MagazineContents(1));
+                    ActiveSpellBulletManager.setSelectedSpell(playerId, HEAL.toString());
+                    var firedInSpellMode = collector.fire().getFirst();
+                    ActiveSpellBulletManager.clear(playerId);
+                    assertPassesCoin(h, f, firedInSpellMode, coin);
+
+                    GunItem.setMagazine(gun, new MagazineContents(1));
+                    var firedInNormalMode = collector.fire().getFirst();
+                    ActiveSpellBulletManager.setSelectedSpell(playerId, HEAL.toString());
+                    assertPassesCoin(h, f, firedInNormalMode, coin);
+
+                    ActiveSpellBulletManager.clear(playerId);
+                    GunItem.setMagazine(gun, new MagazineContents(1));
+                    var beforeSpecialLoad = collector.fire().getFirst();
+                    GunItem.setMagazine(gun, new MagazineContents(1));
+                    gun.set(ModDataComponents.LOADED_SPELLS.get(), HEAL_CHAMBER);
+                    assertPassesCoin(h, f, beforeSpecialLoad, coin);
+                    h.assertTrue(rounds(gun) == 1 && HEAL_CHAMBER.equals(gun.get(ModDataComponents.LOADED_SPELLS.get()))
+                                    && looseSpecial.getCount() == 2 && BulletContainerItem.count(box) == boxedNormal + 3,
+                            "Rejected recovery must preserve the loaded spell, loose stock, and box");
+
+                    gun.remove(ModDataComponents.LOADED_SPELLS.get());
+                    f.player.getInventory().setItem(3, new ItemStack(IronsArtificeItems.BULLET.get(), 2));
+                    collector.hitCoin(coin, collector.fire().getFirst());
+                    var remaining = BulletContainerItem.contents(box).stacks();
+                    h.assertTrue(coin.isRemoved() && rounds(gun) == capacity && reserve(gun) == reserveTarget
+                                    && f.player.getInventory().getItem(3).isEmpty() && looseSpecial.getCount() == 2
+                                    && remaining.size() == 1 && remaining.getFirst().getCount() == 3
+                                    && ReloadHelper.matchesSpell(remaining.getFirst(), HEAL.toString()),
+                            "A different player must refill the gun and reserve with only loose and boxed normal rounds");
+                } finally {
+                    ActiveSpellBulletManager.clear(playerId);
+                }
+            }
+        }
+
+        private static void assertPassesCoin(GameTestHelper h, ModifierTestFixture f, Bullet fired, ReloadCoin coin) {
+            var bullet = f.bullet(fired.getProfile());
+            var center = coin.getBoundingBox().getCenter();
+            try {
+                h.assertTrue(bullet.canTarget(coin), "The normal projectile must see the armed coin");
+                bullet.setPos(center.add(-1.5, 0, 0));
+                bullet.setDeltaMovement(new Vec3(3, 0, 0));
+                bullet.tick();
+                h.assertTrue(!coin.isRemoved() && !bullet.isRemoved() && !bullet.canTarget(coin),
+                        "An ineligible bullet must register contact without consuming either entity: coinRemoved="
+                                + coin.isRemoved() + ", bulletRemoved=" + bullet.isRemoved() + ", targetable=" + bullet.canTarget(coin));
+                // 本体は衝突位置から次の tick に移動を再開する。
+                bullet.tick();
+                h.assertTrue(!bullet.isRemoved() && bullet.getX() > center.x,
+                        "After a rejected hit, the bullet must continue past the coin: removed=" + bullet.isRemoved()
+                                + ", traveled=" + (bullet.getX() - center.x));
+            } finally {
+                bullet.discard();
+                fired.discard();
+            }
+        }
     }
 
     private static ItemStack equip(ModifierTestFixture f, int rounds, int reserve) {
